@@ -126,7 +126,7 @@ const MIN_ACTIVE_DAYS = 3;
  * The denominator is guarded for the same reason every other signal here guards
  * its sample size. A rate needs a span; one active day is a point, and
  * `Math.max(1, activeDays)` quietly turned that point into a divisor — which is
- * why this repository, hand-written over a single dense day, read 1.00.
+ * why this repository, written over a single dense day, read 1.00.
  */
 export function buildVelocitySignal(ctx: AnalysisContext): Signal {
   const id = "build-velocity";

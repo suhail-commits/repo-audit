@@ -2,6 +2,9 @@ import {
   confidencePhrase,
   confidenceRank,
   authorshipBand,
+  authorshipPhrase,
+  bandLabel,
+  hasDirectEvidence,
   healthBand,
   severityRank,
   type DimensionScore,
@@ -117,7 +120,7 @@ export class TemplateNarrator implements Narrator {
 
     if (persona === "engineer") {
       const parts = [
-        `Authorship ${authorship.score}/100 (${band}), ${measured}/${total} signals.`,
+        `Authorship ${authorship.score}/100 (${bandLabel(authorship)}), ${measured}/${total} signals.`,
       ];
       parts.push(
         findings === 0
@@ -135,10 +138,12 @@ export class TemplateNarrator implements Narrator {
         (sum, f) => sum + (f.estimatedFixMinutes ?? 0),
         0,
       );
-      const base =
-        band === "unlikely" || band === "possible"
-          ? "Nothing here suggests the codebase was largely generated."
-          : "Expect a substantial share of this codebase to have been generated.";
+      const low = band === "unlikely" || band === "possible";
+      let base = "Expect a substantial share of this codebase to have been generated.";
+      if (low) base = "Nothing here suggests the codebase was largely generated.";
+      if (low && hasDirectEvidence(authorship)) {
+        base = `AI tools were used here, but the code shows ${bandLabel(authorship)} of it, so the score cannot say how much was generated.`;
+      }
       const work =
         effort === 0
           ? "No remediation was identified."
@@ -160,10 +165,19 @@ export class TemplateNarrator implements Narrator {
           ? `${countOf(findings, "thing")} ${findings === 1 ? "is" : "are"} worth a look, but nothing alarming.`
           : `${countOf(findings, "thing")} are worth going through.`;
 
-    const context =
+    let context =
       band === "unlikely" || band === "possible"
         ? "The code itself shows few of the patterns we associate with generated work."
         : "The code shows several of the patterns we associate with generated work.";
+    /*
+     * With AI use established, a low score has two explanations and nothing
+     * here separates them. Naming both is the only honest reading.
+     */
+    if (band === "unlikely" && hasDirectEvidence(authorship)) {
+      context =
+        "The code shows few of the patterns careless generated work leaves behind. " +
+        "Either the AI's work was checked with care, or people wrote most of it. We can't tell which.";
+    }
 
     const caveat = thin
       ? " We could only run some of our checks on this project, so treat this as a first impression."
@@ -185,16 +199,23 @@ export class TemplateNarrator implements Narrator {
     }
 
     const band = authorshipBand(score.score);
+    const direct = hasDirectEvidence(score);
 
     if (persona === "engineer") {
       const available = score.signals.filter((s) => s.available).length;
+      const verdict = direct
+        ? authorshipPhrase(score)
+        : `${band} to be AI-generated`;
       return (
-        `Authorship ${score.score}/100 — ${band} to be AI-generated ` +
+        `Authorship ${score.score}/100 — ${verdict} ` +
         `(${score.confidence} confidence, ${available}/${score.signals.length} signals available)`
       );
     }
 
     if (persona === "acquirer") {
+      if (direct) {
+        return `${authorshipPhrase(score)}: ${score.score}/100, ${score.confidence} confidence`;
+      }
       return (
         `AI-generation likelihood: ${score.score}/100 (${band}), ` +
         `${score.confidence} confidence`
@@ -211,7 +232,7 @@ export class TemplateNarrator implements Narrator {
      * to headline "this mostly looks like hand-written code" directly above
      * "Claude Code: CLAUDE.md present".
      */
-    if (band === "unlikely" && hasDirectEvidence(score)) {
+    if (band === "unlikely" && direct) {
       return "AI tools were used on this project, but the code itself shows few of the usual signs.";
     }
 
@@ -478,20 +499,4 @@ function shortlist(ranked: NarratedFinding[]): NarratedFinding[] {
   }
 
   return out;
-}
-
-/**
- * Signals whose firing is an artifact of AI tooling rather than an inference
- * about the code: a commit trailer, a builder marker, a committed agent config.
- */
-const DIRECT_EVIDENCE_SIGNALS = new Set([
-  "agent-trailers",
-  "builder-platform",
-  "agent-tooling",
-]);
-
-function hasDirectEvidence(score: DimensionScore): boolean {
-  return score.signals.some(
-    (s) => s.available && s.value > 0 && DIRECT_EVIDENCE_SIGNALS.has(s.id),
-  );
 }

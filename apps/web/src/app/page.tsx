@@ -1,5 +1,5 @@
 import { TemplateNarrator, corpusComparison } from "@vibe/rules";
-import { authorshipBand } from "@vibe/shared";
+import { authorshipPhrase } from "@vibe/shared";
 
 import { ModuleMap } from "@/components/ModuleMap";
 import { Priorities } from "@/components/Priorities";
@@ -105,8 +105,7 @@ export default async function HomePage() {
             surface="score"
           >
             <ScoreScale
-              dimension="authorship"
-              score={authorship.score}
+              scored={authorship}
               caption="how much looks AI-written"
             />
           </Act>
@@ -152,19 +151,20 @@ export default async function HomePage() {
           </p>
           <div className="examples">
             {examples.map((example) => {
-              const score = example.result?.scores[0]?.score ?? 0;
+              const scored = example.result?.scores.find(
+                (s) => s.dimension === "authorship",
+              );
               return (
                 <a
                   className="example"
                   key={example.id}
                   href={`/scan/${example.id}`}
                 >
-                  <span className="example-score">{score}</span>
+                  <span className="example-score">{scored?.score ?? "–"}</span>
                   <span>
                     <strong>{example.slug}</strong>
                     <em>
-                      {authorshipBand(score).replace("-", " ")} to be
-                      AI-generated
+                      {scored ? authorshipPhrase(scored) : "not scored"}
                     </em>
                   </span>
                 </a>

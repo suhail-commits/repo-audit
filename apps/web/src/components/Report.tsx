@@ -221,8 +221,7 @@ function DimensionSection({
       {score ? (
         <div className="score-panel">
           <ScoreScale
-            dimension={dimension}
-            score={score.score}
+            scored={score}
             caption={scoreCaption(dimension, persona)}
           />
 

@@ -126,7 +126,7 @@ async function main(): Promise<void> {
      * rewrite `import.meta.url`, and `structural.ts` builds its grammar
      * resolver from `createRequire(import.meta.url)` — so a CJS bundle would
      * break every structural language at load, silently, which is precisely the
-     * bug already recorded in *Bugs worth remembering*.
+     * bug already recorded in `docs/lessons.md`.
      */
     format: "esm",
     platform: "node",

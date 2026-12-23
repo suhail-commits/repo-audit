@@ -188,7 +188,7 @@ export function hotspotCaveat(count: number, persona: Persona): string {
 export function scoreCaption(dimension: Dimension, persona: Persona): string {
   if (dimension === "authorship") {
     if (persona === "engineer") return "authorship";
-    if (persona === "acquirer") return "AI-generation likelihood";
+    if (persona === "acquirer") return "signs of AI generation";
     return "how much looks AI-written";
   }
   if (dimension === "security") {
