@@ -210,11 +210,15 @@ sets out to defeat it. This measures ordinary repositories honestly; it is not a
 and write-once files all need a real history. Squash-merge everything, or start version control
 last week, and they report unavailable.
 
-**The worked example is this repository.** Before agent-config detection existed, scanning it
-returned **0/100, "unlikely to be AI-generated"** — while three agent config files sat tracked in
-the tree and every commit deliberately carried no AI attribution. The score was a faithful
-measurement of the evidence available and a poor description of reality. Both things are true at
-once, and that gap is the honest limit of this approach.
+**The worked example is this repository. It was built with AI, and it scores in the low 20s.** The
+report says AI tools were used, because `CLAUDE.md` is committed, and then that the code shows few of
+the usual signs. Both are true. Most of the checks look for what *careless* generated code leaves
+behind: copied functions, unused packages, comments that repeat the line below, tests that assert
+nothing. Code that was reviewed and tested has little of that, whoever wrote it.
+
+So a low score never means "no AI was used". Before agent config was detected at all, this repository
+returned **0/100, "unlikely to be AI-generated"**, which was simply wrong. Now, when a repository
+records its own AI use, the report stops giving a likelihood and says how many signs the code shows.
 
 **A low score is not a clean bill of health.** It means the usual patterns were not found. On a
 carefully written codebase — whoever or whatever wrote it — that is exactly what you would expect.

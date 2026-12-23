@@ -76,11 +76,23 @@ describe("renderReport", () => {
     // The first attempt positioned band labels under the track and silently
     // dropped whichever collided — on security that hid the *first* band, so
     // the scale appeared to start at "some".
-    const out = renderReport(result(), "founder");
+    const untooled = score({ signals: [signal({ id: "commit-size", value: 0.4 })] });
+    const out = renderReport(
+      result({ scores: [untooled, ...result().scores.slice(1)] }),
+      "founder",
+    );
     for (const band of ["unlikely", "possible", "likely", "near certain"]) {
       expect(out).toContain(band);
     }
     for (const band of ["nothing found", "some", "several", "widespread"]) {
+      expect(out).toContain(band);
+    }
+  });
+
+  it("never says unlikely when the repository records that AI was used", () => {
+    const out = renderReport(result(), "founder");
+    expect(out).not.toMatch(/likely/);
+    for (const band of ["few signs", "some signs", "many signs", "nearly every sign"]) {
       expect(out).toContain(band);
     }
   });

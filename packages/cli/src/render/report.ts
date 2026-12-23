@@ -11,6 +11,7 @@ import {
   signalLabel,
 } from "@vibe/rules";
 import {
+  bandLabel,
   bandsFor,
   confidencePhrase,
   type Dimension,
@@ -214,7 +215,7 @@ function renderDimension(
  * why the CLI should not print the number alone either.
  */
 function renderScale(score: DimensionScore, cols: number): string {
-  const bands = bandsFor(score.dimension);
+  const bands = bandsFor(score);
   const track = Math.max(20, Math.min(cols - 24, 48));
   const marker = Math.round((score.score / 100) * (track - 1));
 
@@ -234,10 +235,7 @@ function renderScale(score: DimensionScore, cols: number): string {
    */
   const legend = bands.map((b) => `${b.from}+ ${b.label}`).join("  ·  ");
 
-  const current =
-    bands.filter((b) => score.score >= b.from).at(-1)?.label ??
-    bands[0]?.label ??
-    "";
+  const current = bandLabel(score);
 
   return [
     `  ${line}`,

@@ -464,6 +464,13 @@ describe("score narration", () => {
     const headline = narrator.report(result, "founder").headline;
     expect(headline).not.toMatch(/hand-written/i);
     expect(headline).toMatch(/AI tools were used/i);
+
+    // Seen on `suhail-commits/repo-audit`: built with AI, labelled "unlikely".
+    for (const persona of ["founder", "engineer", "acquirer"] as const) {
+      const report = narrator.report(result, persona);
+      expect(`${report.headline} ${report.summary}`).not.toMatch(/likel|nothing here suggests/i);
+      expect(`${report.headline} ${report.summary}`).toMatch(/AI tools (were )?used/i);
+    }
   });
 
   it("still says hand-written when nothing points at AI tooling", () => {

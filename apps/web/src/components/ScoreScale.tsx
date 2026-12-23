@@ -1,4 +1,4 @@
-import { bandsFor } from "@vibe/shared";
+import { bandLabel, bandsFor, type ScoredSignals } from "@vibe/shared";
 
 /**
  * The score, and a scale that tells the reader what the number means.
@@ -15,18 +15,17 @@ import { bandsFor } from "@vibe/shared";
  * of these run the same way — higher means more of what was measured.
  */
 export function ScoreScale({
-  dimension,
-  score,
+  scored,
   caption,
 }: {
-  /** Chooses the band words. Every scale runs low to high the same way. */
-  dimension: string;
-  score: number;
+  /** Chooses the band words too. Every scale runs low to high the same way. */
+  scored: ScoredSignals;
   caption: string;
 }) {
-  const bands = bandsFor(dimension);
+  const { score } = scored;
+  const bands = bandsFor(scored);
+  const current = bandLabel(scored);
   const position = Math.min(100, Math.max(0, score));
-  const current = [...bands].reverse().find((b) => score >= b.from) ?? bands[0]!;
 
   return (
     <div className="scale">
@@ -39,14 +38,14 @@ export function ScoreScale({
       <div
         className="scale-track"
         role="img"
-        aria-label={`${score} out of 100 — ${current.label}`}
+        aria-label={`${score} out of 100 — ${current}`}
       >
         {bands.map((band, i) => {
           const next = bands[i + 1];
           const width = (next ? next.from : 100) - band.from;
           return (
             <span
-              className={`scale-band${band === current ? " is-current" : ""}`}
+              className={`scale-band${band.label === current ? " is-current" : ""}`}
               key={band.label}
               style={{ width: `${width}%` }}
             >

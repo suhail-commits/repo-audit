@@ -1,4 +1,4 @@
-import type { Confidence, Signal } from "./types";
+import type { Confidence, DimensionScore, Signal } from "./types";
 
 /**
  * Plain-English band for an authorship score.
@@ -32,6 +32,60 @@ export function authorshipBand(score: number): AuthorshipBand {
   if (score >= 50) return "likely";
   if (score >= 30) return "possible";
   return "unlikely";
+}
+
+/**
+ * Signals whose firing is an artifact of AI tooling rather than an inference
+ * about the code: a commit trailer, a builder marker, a committed agent config.
+ */
+const DIRECT_EVIDENCE_SIGNALS = new Set([
+  "agent-trailers",
+  "builder-platform",
+  "agent-tooling",
+]);
+
+export type ScoredSignals = Pick<DimensionScore, "dimension" | "score" | "signals">;
+
+/** Whether the repository itself records that AI tools were used on it. */
+export function hasDirectEvidence(score: ScoredSignals): boolean {
+  return (
+    score.dimension === "authorship" &&
+    score.signals.some(
+      (s) => s.available && s.value > 0 && DIRECT_EVIDENCE_SIGNALS.has(s.id),
+    )
+  );
+}
+
+/**
+ * The authorship scale once AI use is already established.
+ *
+ * "Unlikely" answers *was AI used here?* When the repository answers that
+ * itself, printing "unlikely" beside the evidence contradicts it. What the
+ * number still measures is how many of the usual signs the code shows, so the
+ * same thresholds are labelled as an amount instead of a likelihood.
+ *
+ * Seen on `suhail-commits/repo-audit`: built with AI, `CLAUDE.md` committed,
+ * and labelled "21/100 unlikely".
+ */
+export const AUTHORSHIP_SIGN_BANDS: readonly { from: number; label: string }[] = [
+  { from: 0, label: "few signs" },
+  { from: 30, label: "some signs" },
+  { from: 50, label: "many signs" },
+  { from: 75, label: "nearly every sign" },
+];
+
+/** The authorship result as one short phrase, for surfaces with no scale. */
+export function authorshipPhrase(score: ScoredSignals): string {
+  if (hasDirectEvidence(score)) {
+    return `AI tools used, ${bandLabel(score)} in the code`;
+  }
+  return `${bandLabel(score)} to be AI-generated`;
+}
+
+/** The label of the band a score falls in, from the scale it is drawn on. */
+export function bandLabel(score: ScoredSignals): string {
+  const bands = bandsFor(score);
+  return (bands.filter((b) => score.score >= b.from).at(-1) ?? bands[0]!).label;
 }
 
 /**
@@ -96,11 +150,11 @@ export const SECURITY_BANDS: readonly {
 ];
 
 export function bandsFor(
-  dimension: string,
+  score: ScoredSignals,
 ): readonly { from: number; label: string }[] {
-  if (dimension === "health") return HEALTH_BANDS;
-  if (dimension === "security") return SECURITY_BANDS;
-  return AUTHORSHIP_BANDS;
+  if (score.dimension === "health") return HEALTH_BANDS;
+  if (score.dimension === "security") return SECURITY_BANDS;
+  return hasDirectEvidence(score) ? AUTHORSHIP_SIGN_BANDS : AUTHORSHIP_BANDS;
 }
 
 /** One signal's share of a dimension's score, in points out of 100. */

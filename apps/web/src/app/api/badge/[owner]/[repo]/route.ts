@@ -1,4 +1,4 @@
-import { authorshipBand, parseRepoSlug } from "@vibe/shared";
+import { bandLabel, parseRepoSlug } from "@vibe/shared";
 
 import { latestScanFor } from "@/db";
 import { renderBadge } from "@/lib/badge";
@@ -49,7 +49,7 @@ export async function GET(
 
   return badge(
     "vibe check",
-    `${score.score}/100 ${authorshipBand(score.score).replace("-", " ")}`,
+    `${score.score}/100 ${bandLabel(score)}`,
     200,
     300,
   );

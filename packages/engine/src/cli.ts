@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { isValidSlug } from "./ingest/github";
-import { authorshipBand } from "./score/index";
+import { authorshipPhrase } from "@vibe/shared";
 import { scanGitHubRepository, scanRepository } from "./scan";
 
 /**
@@ -73,7 +73,7 @@ async function main(): Promise<void> {
       `\n${score.dimension.toUpperCase()}  ${score.score}/100  ` +
         `(${score.confidence} confidence` +
         (score.dimension === "authorship"
-          ? `, ${authorshipBand(score.score)} to be AI-generated)`
+          ? `, ${authorshipPhrase(score)})`
           : ")"),
     );
 
