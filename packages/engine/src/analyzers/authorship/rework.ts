@@ -41,8 +41,8 @@ import { countOf } from "../../format";
  *
  * Two sibling metrics from the same study were measured and **rejected**: early
  * rework varies 0.003–0.814 across hand-written repositories, and a cross-file
- * moved-lines estimator reads exactly 0.000 on all twenty. See *Investigated and
- * rejected* in `CLAUDE.md`.
+ * moved-lines estimator reads exactly 0.000 on all twenty. See
+ * `docs/decisions.md`.
  */
 
 export const WEIGHT = 1.5;

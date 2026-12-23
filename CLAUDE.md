@@ -3,39 +3,25 @@
 Static analysis that tells you how much of a codebase was AI-generated, with evidence, and what
 that left behind. Paste a public GitHub repo, get a report.
 
-**This is a portfolio project.** That framing drives most trade-offs here:
+**What matters most**
 
-- **The engine is the story, not the app.** Depth in the analysis beats breadth in features.
-  Clone detection, git forensics, and the confidence model are what make it interesting.
+- **The engine comes first.** Depth in the analysis beats breadth in features.
 - **The failure mode is "someone technical pastes their own repo and gets an obviously wrong
   answer."** False positives are the top risk, ahead of missing findings. Two were already found
-  on the first real repo tested (`sindresorhus/p-limit`) — see *Bugs worth remembering*.
-- **A finished narrow thing beats an ambitious half-built one.** Prefer cutting scope to shipping
-  something that only half works.
+  on the first real repo tested (`sindresorhus/p-limit`) — see `docs/lessons.md`.
+
+Read these when the task needs them:
+
+- `docs/architecture.md`: what is built, how the pieces fit, and the limits of a deployed scan.
+- `docs/lessons.md`: every confidently wrong result found so far, and its cause.
+- `docs/decisions.md`: ideas that were measured and rejected. Check before proposing a new signal.
 
 ---
-
-## Git identity — non-negotiable
-
-Every commit in this repo is authored by Suhail. Configure once per clone, then never deviate:
-
-```bash
-git config user.name  "suhail-commits"
-git config user.email "suhaildope@gmail.com"
-```
-
-- **Never add AI attribution.** No `Co-Authored-By:` trailer, no "Generated with", no tool name,
-  no 🤖. The commit message describes the change and nothing else.
-- **Never commit as `suhail-commitz`.** That is a separate GitHub account (used for EdgeUp work).
-  This repo belongs to `suhail-commits`. Both are authenticated in `gh`, so confirm with
-  `gh auth status` before any remote operation and switch with
-  `gh auth switch --user suhail-commits`.
-- Set identity **locally** (`git config`, not `--global`) so other projects are unaffected.
 
 ## Git commits — mandatory format
 
 **Every commit uses the template for its type, with all sections filled in. Every commit, every
-time, without being asked.** Subject line ≤72 chars, imperative mood, no trailing period.
+time.** Subject line ≤72 chars, imperative mood, no trailing period.
 
 **`fix:` — bug fix**
 ```
@@ -89,32 +75,18 @@ perf(<scope>): <what got faster>
 codebases, and which repo broke it is the most useful fact in the message — write
 "seen on `sindresorhus/ky`", not "fixed a resolver bug".
 
-## Push and branches
-
-- **Never push without being asked.** Committing is free and reversible; pushing is not.
-- **Never commit directly to `main` for anything non-trivial.** Branch as
-  `feat/<short-name>` / `fix/<short-name>`.
-- **Never force-push** a shared branch, and never rewrite pushed history, without an explicit
-  instruction.
-- **Never commit without being asked.** Finish the work, pass the gate, then *report and stop* —
-  say what changed and what the gate returned, and wait. A commit made before I have looked at the
-  code is a commit spent on something I may not want, and undoing it costs more than waiting did.
-  This is the same rule as pushing, one step earlier.
-- When I do say commit, commit at each logical checkpoint — a working, tested unit of change — not
-  once per session and not once per file.
-
-## How I work
+## Working rules
 
 1. **Verify, don't assert.** Check the actual version, run the actual command, read the actual
    file. Every confident claim in this project that went unchecked turned out wrong: `pkill` not
    killing Windows processes, an oxc version emitting different AST node names, `pnpm typecheck`
    silently skipping the entire web app.
 2. **Never commit red.** `pnpm vitest run` and `pnpm typecheck` both pass before every commit. No
-   exceptions, no "I'll fix it next commit".
+   exceptions.
 3. **Real repos beat fixtures.** Synthetic tests passed 52 green while two real false positives sat
    undetected. After touching any signal, run `pnpm sweep` — a score above ~30 on a known
    hand-written repo is a bug, not a result.
-4. **Every bug fixed on a real repo gets a regression test and a line in *Bugs worth remembering*.**
+4. **Every bug fixed on a real repo gets a regression test and a line in `docs/lessons.md`.**
    That list is why the same mistake is not made twice; three separate assertion-style bugs shipped
    before the pattern was recognised.
 5. **A false positive costs more than a missed finding.** The failure mode is a reviewer pasting
@@ -123,8 +95,6 @@ codebases, and which repo broke it is the most useful fact in the message — wr
    claim was wrong, correct it plainly and move on. Never describe work as done that is not done.
 7. **Dependencies are a cost.** Six runtime dependencies today, in a tool that flags dependency
    bloat. Adding one needs a reason beyond convenience.
-8. **Ask before destroying.** Deletions, overwrites and history rewrites get confirmed first —
-   especially anything not yet pushed, which has no remote copy to recover from.
 
 ## Execution flow
 
@@ -141,8 +111,7 @@ expensive mistakes in this repo all came from skipping step 2.
 3. **Change in small steps.** One coherent thing at a time, with the test written alongside — not
    a large edit followed by a hunt for what broke.
 4. **Pass the gate** (below). Non-negotiable.
-5. **Commit** at that checkpoint, using the template for the type.
-6. **Report** what happened, including what did not work and what was left out.
+5. **Report** what happened, including what did not work and what was left out.
 
 ### The gate — before every commit
 
@@ -197,7 +166,8 @@ degradation works, not to get a stabler figure.
 `refactor-ratio` still reports **unavailable** here — under fifty commits is too short a history to
 have refactored anything. **That guard is load-bearing:** this repository's median commit deletes
 only 8.5% of what it changes, against 33–50% across the whole hand-written corpus, so without it
-the signal would fire at nearly full value on our own hand-written code.
+the signal would fire at nearly full value here, on too little history to support the claim. (This
+repository was built with AI, so the signal would have pointed the right way, but by luck.)
 
 `license-mismatch` also reports **unavailable** — it needs both a licence file and a declaration to
 compare, and there is neither.
@@ -212,24 +182,6 @@ so every other score moves even though nothing about any existing signal changed
 `pnpm sweep --emit-baseline` additionally prints `CORPUS_BASELINE` as pasteable source. **Run it
 whenever a signal is added or changed** — a new signal redistributes weight across every score, so
 the distribution the report compares against goes stale even though nothing about the corpus moved.
-
-### Deciding versus asking
-
-- **A question is not a work order.** "What happens if…", "how would we…", "I have a doubt about…"
-  means *explain it and lay out the options*, then stop. Do not open an editor. This holds even
-  when the answer is obvious and the fix is three lines — **especially** then, because an obvious
-  fix is the easiest thing to apply to the wrong problem. Answer, propose, wait.
-- **Discussion first for anything that changes behaviour or shape**: a new guard, a schema change,
-  a dependency, a rename, an abandoned approach. Describe what would change and why, get a yes,
-  then build.
-- **Decide alone** when the choice is reversible, internal, and has a conventional default. State
-  the choice in the report and move on.
-- **Ask first** when different readings produce materially different work, when the action is
-  outward-facing (pushing, deploying, creating a repo), or when it destroys something. There is no
-  undo for a delete beyond the last commit, and unpushed commits have no remote copy.
-- **When a plan turns out wrong mid-way**, stop and say so rather than forcing the original
-  approach through. Report what was learned, propose the correction, and do not quietly widen scope
-  to accommodate it.
 
 ### Playbook — adding or changing an authorship signal
 
@@ -252,7 +204,7 @@ the distribution the report compares against goes stale even though nothing abou
    patched as a one-off instead of at the import level.
 3. Add a regression test that **names the repo** that exposed it.
 4. Re-run `pnpm sweep` and compare the before/after numbers explicitly.
-5. Add an entry to *Bugs worth remembering* with the repo and the figure.
+5. Add an entry to `docs/lessons.md` with the repo and the figure.
 
 ### Playbook — adding a dependency
 
@@ -278,7 +230,7 @@ already taken by a codebase-health tool, which is the worst kind of collision.
    becomes both esbuild's `external` and the published `dependencies`, so they cannot drift.
 4. `pnpm verify:package` — packs, installs into a temp directory **outside the repo**, scans a
    Python/Go/Rust fixture, then **breaks the install and requires the same checks to fail**. Both
-   halves are mandatory. Read the entries in *Bugs worth remembering*: the verification passed
+   halves are mandatory. Read the entries in `docs/lessons.md`: the verification passed
    against a package with no grammars in it at all until `NODE_PATH` was stripped from the child
    environment.
 5. Assert only on things a broken package cannot fake — `duplicate-functions` over non-JS/TS files,
@@ -433,8 +385,8 @@ around 4 and security around 29–31 (security drifts with live OSV data — see
 signals above zero: `agent-tooling`, `build-velocity`, `commit-size`, `unauthenticated-routes`,
 `missing-license` and `vulnerable-dependencies`. `refactor-ratio` and `license-mismatch` correctly
 report unavailable. See *The gate* for why each is a true measurement. A **seventh** signal firing
-on our own hand-written code is a false positive to investigate, not a result; that check has
-already caught two real bugs.
+here means something changed, so find out why before trusting it; that check has already caught two
+real bugs. This repository was built with AI, so a higher authorship score is not wrong in itself.
 
 ---
 
@@ -455,7 +407,7 @@ Test against real repositories before trusting a signal.
 repos across JS/TS and Python and scores them. **Anything above ~30 is a bug to investigate, not a
 result.** This is the highest-value test in the project, because the failure mode is a reviewer
 pasting their own repo and getting an obviously wrong answer. Its first run found five distinct
-false positives, all listed below. Clones are full, not shallow — a shallow clone compresses the
+false positives, all listed in `docs/lessons.md`. Clones are full, not shallow — a shallow clone compresses the
 active-day span and makes `build-velocity` fire spuriously.
 
 Current baseline: **median 5, max 24 across 20 repos, none above 30, none claiming `certain`.**
@@ -519,496 +471,3 @@ Each of these cost real debugging time.
   uses GraphQL (one request per 100 commits, *with* additions/deletions) when a token is present
   and the REST list otherwise. **A scan is 3 requests.** Keep it that way; check
   `https://api.github.com/rate_limit` when calls start failing with 403.
-
----
-
-## Bugs worth remembering
-
-Each was a confidently-wrong result that looked correct until tested against real code.
-
-- **Barrel files read as dead code.** Re-export targets (`export * from "./x"`) live on oxc's
-  *export* records, not `staticImports`. Missing them made every barrel's targets look orphaned.
-- **Monorepo entry points read as dead code.** Entry-point patterns were anchored to the repo root,
-  so `packages/*/src/index.ts` matched nothing.
-- **`react` reported as an unused dependency.** The modern JSX transform uses it without an import.
-- **Workspace dependencies reported as unused.** After moving to a real resolver they resolve
-  *internally*, so they never appeared in `externalPackages`.
-- **A bare `test.js` counted as authored source.** Small packages keep their whole suite there. The
-  report simultaneously claimed "no tests" and flagged duplication inside the test file.
-- **Only Jest/Vitest assertions were recognised.** Every AVA, tape, and `node:test` project read as
-  "asserts nothing at all".
-- **Nested tsconfig path aliases were ignored.** Only the scan root's tsconfig was read, so in a
-  monorepo `@/…` imports failed to resolve and their targets looked orphaned. Resolvers are now
-  pooled per tsconfig and chosen by nearest ancestor.
-- **`next-env.d.ts` counted as authored source.** Framework-emitted ambient declarations are never
-  imported and never written by a human.
-- **Every file in every Python repo read as unreachable.** `ImportGraph` resolves JS/TS only, so
-  Python files have no edges at all — and `orphan-files` scored that absence as 1.00, pushing every
-  Python project toward "AI-generated".
-- **A tsconfig that `extends` an uninstalled package killed all import resolution.** We never run
-  `npm install`, so `"extends": "@sindresorhus/tsconfig"` cannot load its base and oxc-resolver
-  fails *every* resolution against that config with "Tsconfig not found". On `sindresorhus/ky` that
-  meant 0 internal edges from 206 imports, so 29 of 30 files read as dead code. `ResolverPool` now
-  falls back to a tsconfig-free resolver. Extending a shared config is common, so this affected a
-  large share of real TypeScript repos.
-- **A few agent commits in a long history read as "certain".** `agent-trailers` saturated at 0.6 on
-  any hit. `colinhacks/zod` has 10 agent-attributed commits out of 2,612 from drive-by
-  contributors, and scored 32/100 at `certain` confidence. The value now scales with the attributed
-  *share* below 10%, and `scoreDimension` requires a ground-truth signal ≥ 0.6 before claiming
-  `certain` — evidence that agents *touched* a repo is not evidence the repo is agent-written.
-- **devDependencies reported as unused.** `rollup`, `size-limit`, `xo`, `c8` are CLI tools invoked
-  from scripts and config, never imported. Only `runtimeDependencies` is checked now — an unused
-  *runtime* dep is the real tell.
-- **A top-level `test/` directory matched nothing.** The pattern required a leading separator, so
-  `test/benchmark.js` at the repo root counted as authored source. Same anchoring mistake as the
-  bare `test.js` case above.
-- **Destructured assertions read as no assertions.** `import { equal } from 'node:assert'` binds a
-  name matching no known assertion root, so all 52 of `ai/nanoid`'s tests reported "assert nothing
-  at all". Local bindings imported from assertion modules now count.
-- **`tsd` type tests read as dead code.** `test-d/*.test-d.ts` matched no test pattern, so on
-  `sindresorhus/execa` 151 of 261 files counted as authored source that nothing imports —
-  `orphan-files` maxed at 1.00 and health scored 22 on a well-kept repository. Nothing is *meant*
-  to import a type test; `tsd` reads them directly. Fourth entry in the same family as the bare
-  `test.js` and top-level `test/` cases: **a test convention we do not recognise becomes a finding
-  about dead code.**
-- **Go's `_test.go` files counted as authored source.** The `_test\.pyi?$` pattern was
-  Python-only, so Go's toolchain-enforced suffix matched nothing. Seen on `spf13/cobra`: *every*
-  clone family was in a `_test.go` file and `duplicate-logic` read **0.80** on a well-regarded
-  hand-written library. After the fix, 594 functions drop to 205 and the surviving families are
-  genuine — three parallel shell-completion generators. Fifth instance of the same mistake.
-- **Rust's inline `#[cfg(test)]` modules counted as source.** Path-based test detection cannot see
-  tests that live at the bottom of the module they test, which is Rust's dominant convention. Seen
-  on `BurntSushi/ripgrep`, where table-shaped test functions inside genuine source files
-  (`crates/core/flags/defs.rs`) drove `duplicate-logic` to 0.57. Clone detection now skips items
-  annotated `#[cfg(test)]` / `#[test]`; 1,524 functions drop to 1,010. **Attributes are siblings of
-  the item they annotate, not children**, so this walks ordered children rather than using
-  `collectNamed`.
-- **No HTTP route was ever found in a monorepo.** Both Next patterns were anchored to the scan
-  root (`/^(?:src\/)?app\/…/`), so `apps/web/src/app/api/scans/route.ts` matched nothing. Seen on
-  `suhail-commits/repo-audit` — this tool reported 0 routes in its own repository, which has one.
-  Third instance of the same root-anchoring mistake, after monorepo entry points and top-level
-  `test/`. The segment is now matched anywhere in the path, still exactly (`my-app/` does not
-  match). **This one hid for a long time because nothing consumed the route count** — it surfaced
-  only when the Security section started printing it.
-- **`build-velocity` was a rate with neither a real numerator nor a real denominator.** It divided
-  `files.totalSloc` — the repo's size *today* — by the number of days that happened to carry a
-  commit, so a two-year project with commits on 40 distinct days reported `totalSloc / 40` as a
-  daily rate. And `Math.max(1, activeDays)` turned a single day into a divisor. Seen on
-  `suhail-commits/repo-audit`: hand-written across one dense day, it read 1.00 and carried the
-  score to 26. Now measures `Commit.linesAdded` and reports unavailable below 3 active days.
-  **Every other signal already guarded its sample size; this one guarded only its numerator**
-  (`sloc < 200`). When adding a ratio, guard both ends.
-
-- **`swallowed-errors` read deliberate swallows as careless ones.** `catch (_err) {}` is the
-  near-universal convention for "considered and dropped" — it is ESLint's own default for
-  intentionally-unused bindings. Seen on `colinhacks/zod`, whose benchmarks time the throwing path
-  that way: 28 of 59 handlers counted as discarded, the signal read 0.72, and the repo hit **30/100
-  — the exact number this project calls a bug rather than a result**. Underscore bindings now count
-  as declared intent, the same as a comment inside the handler; zod drops to 1 of 59. The fix was
-  to read a convention the signal was blind to, **not** to raise the threshold until the number
-  went away.
-
-- **Every `pages/api` route counted as state-changing.** Next's Pages API has no per-verb export,
-  so `RouteTable` records it as `method: "ALL"` — and `ALL` was in `unauthenticated-routes`'
-  mutating set. Seen on `colinhacks/zod`, whose `packages/docs/pages/api/_og.tsx` renders an Open
-  Graph *image* and was reported as an unprotected state-changing route. **The only security
-  finding the twenty-repo sweep has ever produced, and it was ours.** An `ALL` route now counts
-  only when its body mentions a mutating verb, which is how such a handler decides what to do.
-
-- **Every transitive package read as shipped production code.** `devOnly` was decided by asking
-  whether a name appeared in a `package.json` — which is true of no transitive package at all, so
-  they all defaulted to "ships". `esbuild` and `vite`, which reach this repository only through
-  `vitest`, were reported as production dependencies. Fixed by walking pnpm's `importers:` roots
-  through the `snapshots:` edges. **This is the whole difference between a useful dependency check
-  and `npm audit`.**
-
-- **The lockfile graph walk silently found nothing.** The snapshot-key pattern was `/^ {2}…/`,
-  which matches *at least* two leading spaces — so the four-space `dependencies:` line matched it
-  too, was taken for a package key, and skipped. Not one edge was ever recorded, the walk reached
-  only direct dependencies, and every transitive package fell through to the default. **Nothing
-  threw and no test failed.** When anchoring on indentation, anchor both ends: `/^ {2}(?! )/`.
-
-- **`splitNpmSpec` read the wrong `@`.** pnpm writes `next@16.3.0(react@19.2.8)`, and taking the
-  last `@` of the raw string lands *inside* the peer suffix, producing the package name
-  `next@16.3.0(react`. Most entries in a real pnpm lockfile became names OSV would never match,
-  with nothing to indicate a problem. Strip the parenthesised suffix first.
-
-- **Clone detection reported one-line helpers as duplication.** `MIN_NODES` was 18 for JS/TS, and an
-  annotated TypeScript one-liner reaches about 19 named nodes once its parameter types, return type
-  and any inner arrow are counted. So **all eight Code health findings on this repository were pairs
-  of trivial guards** — `isTestFile` and `isGeneratedPath`, both `return PATTERNS.some((p) =>
-  p.test(relPath))`; `importsOf` and `importersOf`; `authorshipBand` and `healthBand`. Each really
-  is the same shape, and saying so is useless. Raised to **30**, matching Go and Rust, which were
-  already there for exactly this reason. This repo drops 15 duplicated functions to 2 and the
-  survivor is genuine; the corpus max moves 25 → 24, so real clones are still found. **Found by
-  reading the report this tool writes about itself** — no test failed and no sweep number was out of
-  range.
-
-- **Our own documented workaround read as an unused dependency.** `tree-sitter-wasms` is loaded
-  through a specifier assembled at runtime — `["tree-sitter-wasms","out",name].join("/")` — because
-  handing Turbopack a literal makes it try to bundle a `.wasm`. That produces no import record, so
-  `unused-dependencies` flagged it. `unusedDependencies` now also accepts packages named in a string
-  literal anywhere in the source, **matched with a surrounding quote**: a bare `includes(name)` would
-  match `ms` inside "items" and "forms", and short package names are common.
-
-- **A committed private key was invisible.** `deploy/id_rsa` has no extension and matched nothing
-  in `isRelevantFile`, so the file was never indexed and the secret scanner could not see the one
-  thing it most exists to find. `.pem`, `.key` and the `id_*` filenames are now read.
-
-- **`LICENSE` was never indexed either.** Same shape as the key above, found while building the
-  licence checks rather than after shipping them: no extension, in no filename list, so
-  `isRelevantFile` rejected it and the file never reached `FileIndex`. Had the check shipped first,
-  it would have reported "no licence" on every repository in existence and looked like a working
-  signal doing its job. `isLicenseFile` now matches `LICENSE`/`LICENCE`/`COPYING`/`NOTICE` with an
-  empty, `.md`, `.txt` or `.rst` extension — **constrained on extension deliberately**, or a source
-  file named `license.ts` becomes the project's terms. **Second instance of "the file the check most
-  exists to read is the one the index cannot see".** When adding a check, confirm its input is
-  indexed before trusting that it found nothing.
-
-- **A truncated scan analysed whichever files the walk happened to reach first.** `walkRepo`
-  applied the file-count and byte caps *during* traversal and returned early — **before** the
-  `files.sort()` at the bottom of the function. So on any repository large enough to truncate, the
-  surviving subset was an artifact of `readdir` order, and two scans of the same repository on
-  different filesystems could analyse different files and produce different scores. The README's
-  central claim is that the same repository always produces the same report. Candidates are now
-  collected, sorted, and *then* capped, so the subset is a deterministic prefix. Found by reading
-  the walk while auditing memory, not by any test — and the regression test was confirmed to fail
-  against the old shape before being kept.
-
-- **The size gate measured the git object store and the memory ceiling was five times too high.**
-  `maxTotalBytes` was 150 MB, chosen as "generous for real source trees" with nothing measured.
-  Source bytes are nowhere near the peak: `FileIndex` retains every file's content as a UTF-16
-  string while `AstIndex` and `StructuralIndex` hold a tree per file, all live at once. Measured
-  with `--expose-gc`: `p-limit` 0.2 MB source → 93 MB RSS, `zod` 3 MB → 286 MB, `facebook/react`
-  36 MB → 583 MB. That is a ~90 MB floor plus ~14 MB of RSS per MB of source, so the old cap
-  permitted a scan needing over 2 GB on a platform giving about 1 GB — **the gate that exists to
-  produce an honest refusal instead produced an out-of-memory kill with no message.** Now 40 MB,
-  which admits `facebook/react` whole. Separately, `MAX_REPO_KB` gates on GitHub's reported repo
-  size, which is packed git history and relates only loosely to how much source is read; it is
-  documented as a cheap pre-filter rather than the limit.
-
-- **Truncation never reached the score.** `FileIndex.truncated` produced a warning string and
-  nothing else, so a repository where a fifth of the files were read reported the *same*
-  confidence as one read completely — every signal "available", coverage 100%, `high`. Signal
-  coverage measures how many checks ran, not how much they ran over. A truncated scan now caps
-  every dimension at `low` and says why. It caps rather than scales because the honest quantity is
-  unknown: the walk stops when a cap is hit, so we never learn how much was left, and a ratio
-  would be a fabricated denominator.
-
-- **`schemaVersion` was written and never read.** Four references repo-wide: one write, one type
-  declaration, two test fixtures. Meanwhile the report called `.includes()` directly on
-  `analysedDimensions` — a *required* field added long after the first rows were stored. Results
-  are persisted as jsonb and read back by whatever code is deployed later, so a row is an instance
-  of whatever the interface was the day it was written, and TypeScript cannot tell. The identical
-  crash already happened once with `focus`, and the fix then was applied to that one field rather
-  than to the class. `readScanResult` is now the single read path: it fills defaults for
-  everything added since v1, and *refuses* a row missing `repo` or `scores` rather than rendering
-  an empty report about a repository nothing was measured on.
-
-- **The coverage tests claimed a dimension they did not check.** `narrator.test.ts` asserted
-  "Every dimension that carries a score, not just authorship" in a comment and then built its list
-  from authorship and health only, so security's seven signals and six rules were guarded by
-  nothing — and `analyzeSecurity` was not even exported from the engine's public API. Nothing was
-  actually missing behind the gap, which is the point: the guard was absent, not the prose.
-  **The first fixture written to close it passed while measuring nothing** — the AWS key was
-  written as `"AKIA" + "QRST…"` *inside* the fixture's file text, so it reached disk with the
-  prefix split and matched no pattern. The test now names every rule it requires rather than
-  counting them.
-
-- **The rate limiter counted results, so the cheap path went uncounted.** It counted rows in
-  `scans`, and both cached branches of `POST /api/scans` return *before* a row is written — so
-  cached hits never incremented the counter however many arrived. Measured on a running server:
-  **12 consecutive cached hits against a burst ceiling of 5, every one allowed**, each
-  out-of-window hit spending exactly one GitHub request (`x-ratelimit-remaining` 48 → 43 over five
-  hits) charged to nobody. An attacker looping over already-scanned repositories could drain the
-  whole quota with the counter never moving. Found by instrumenting the endpoint I had just
-  written, not by any test — and the five-minute window that makes in-window hits free (48 → 48
-  over ten hits) hid the shape of it, because the common case really is free. Fixed by counting
-  attempts in a `request_log` table instead of results in `scans`, and by booking the estimated
-  cost *before* the work rather than after. **A limiter that counts what succeeded cannot see what
-  was asked for.**
-
-- **The bundler compiled the grammar resolver into a `throw`, and every deployed scan of a Python,
-  Go or Rust repository was wrong.** `grammarPath` assembled its specifier at runtime —
-  `["tree-sitter-wasms","out",name].join("/")` — specifically so Turbopack would not try to bundle
-  a `.wasm`. It stopped the bundling and then Turbopack replaced the `require.resolve` call itself
-  with `function(){ let e = Error("Cannot find module as expression is too dynamic"); throw
-  (e.code="MODULE_NOT_FOUND"), e }()`. So in **any** production build the resolve never ran, the
-  `catch` at `getParser` swallowed it, and `StructuralIndex` reported the language unavailable.
-  Seen on `psf/requests` through `next build && next start`: *"python grammar unavailable; those
-  files were not analyzed structurally"*. `grammarPath` now tries module resolution and, when it has
-  been compiled away, walks up from `process.cwd()` looking for the file on disk — the working
-  directory being the one anchor a bundler cannot move. After the fix the same scan reports 23 of
-  236 functions duplicated, which is unreachable without the grammar actually parsing.
-  **No test caught this and no test can**: vitest runs unbundled source, so the only thing that
-  reproduces it is building the app and scanning a non-JS repository. Third entry in the
-  `import.meta`-once-bundled family, and the first where the workaround for one bundler problem
-  *created* the next one.
-
-- **`NODE_PATH` made a broken package look perfectly installed.** The clean-room check for the
-  published CLI packs a tarball, installs it into a temp directory outside the repo, and asserts on
-  `duplicate-functions` over a Python/Go/Rust fixture — a number unreachable without a grammar
-  genuinely parsing. It passed. So did the sabotage control, which removes `tree-sitter-wasms`
-  before anything scans and requires the same check to go **red** — it stayed green, in a room whose
-  `node_modules` provably contained no `.wasm` file, while running the identical binary by hand a
-  moment later failed correctly. Four wrong diagnoses came first: a pending-delete race, a
-  memory-mapped file, a stale directory entry, a rename that had not taken. The cause was that
-  **pnpm sets `NODE_PATH` for every script it runs**, pointing at the workspace's virtual store —
-  which contains every package in the monorepo. The child inherited it and resolved *this
-  repository's* grammars. The clean room defended the filesystem and left the environment wide open.
-  `run()` now strips `NODE_PATH` from every child. **Without the sabotage control the whole
-  verification would have been decorative** — it would have reported a healthy package whatever the
-  tarball contained, which is the exact shape of every entry in this list.
-
-- **Bundling CJS into an ESM output produced a package that installed and would not start.**
-  `tar-stream` was excluded from the externals because its `imports` map keys on `"fs"` rather than
-  `"#fs"`, so Node ignores it and `bare-fs` never loads — true, and irrelevant. `tar-stream` and its
-  tree are CommonJS, and esbuild turns each `require()` into a shim that throws on a builtin:
-  `Error: Dynamic require of "events" is not supported`. The build passed every static assertion and
-  died on first run. Only the clean-room install caught it; the fix was to keep it external and
-  accept ten installed-but-never-executed packages.
-
-- **The build emitted two shebangs and the byte check said it was clean.** `packages/cli/src/index.ts`
-  carries `#!/usr/bin/env node` and esbuild preserves it from the entry point, so adding a `banner`
-  produced it twice. `#!` is legal only on line 1, so line 2 was a syntax error and the bundle would
-  not start at all — while the assertion, `startsWith(SHEBANG + "
-")`, was true either way. It now
-  counts them.
-
-The pattern: **a signal that cannot see something reports its absence as a finding.** When adding a
-signal, ask what it looks like on a codebase that legitimately does things differently.
-
-A second pattern, all four of the dependency bugs above: **a parser that silently produces nothing
-looks exactly like a repository with nothing to find.** Every one of them passed the type checker
-and the test suite. What caught them was printing the intermediate values and reading them.
-
-## Investigated and rejected
-
-Kept so nobody spends the afternoon again.
-
-- **Lockfile churn does not distort `commit-size`.** `index/git.ts` sums every file into `churn`
-  with no filtering, so a regenerated `pnpm-lock.yaml` counts. Measured across all 18 sweep repos:
-  excluding lockfiles and generated paths changed the signal value by **0.000 everywhere**. Median
-  commit churn is 6–63 lines on every one of them, far below the 80-line ramp floor, so the outlier
-  commits lockfiles inflate never move the median. That is what a median is for.
-  **But the aggregate effect is enormous** — 88% of `ai/nanoid`'s total churn is lockfile or
-  generated output, 68% of `vercel/ms`, 67% of `pmndrs/zustand`. Any future signal using *mean* or
-  *total* churn must exclude them; the median one does not need to.
-- **`commit-size` firing on this repository is not a bug.** The median commit here really is
-  ~500 lines. Leave it.
-- **Two of GitClear's three findings do not survive as per-repository signals.** GitClear's 211M-line
-  study is the best external validation this project has — code-block duplication up ~8× and
-  error-masking constructs up 47% independently confirm `duplicate-logic` and `swallowed-errors`.
-  Three more of its findings looked portable. **Measured across all 20 sweep repos before building
-  anything, two are not:**
-  - **Early rework** (share of a file's initial lines deleted again within 14 days) reads **0.003 to
-    0.814 on hand-written code** — `colinhacks/zod` 0.814, `debug-js/debug` 0.565, `ai/nanoid` 0.536
-    against `remeda` 0.027 and `p-limit` 0.003. There is no threshold that keeps zod quiet and still
-    ever fires. GitClear saw a 3.1% → 5.7% shift *in aggregate across millions of commits*; at
-    single-repository scale the quantity is dominated by how the project happens to work.
-  - **Reuse density** (internal `ImportGraph` edges per JS/TS source file) reads **0.00 on
-    `debug-js/debug`** — a hand-written library sitting at the maximally-generated end of the scale,
-    because it is CommonJS and `require()` produces no static import records. The same blind spot as
-    every other entry here: *a signal that cannot see something reports its absence as a finding.*
-    Not shippable without CJS resolution.
-  - **Refactor ratio** (`deleted / churn` of the median commit) is the one that holds: **0.333–0.500
-    across all 20**, tightly clustered, with 9 of them at 0.40–0.50. But **this repository reads
-    0.085**, far below the corpus floor — truthfully, because it is 20 commits over two days and has
-    had no occasion to delete anything yet. So it needs a maturity guard in the shape of
-    `build-velocity`'s: a project too young to have refactored is a point, not a measurement.
-  **Also measured and discarded: a cross-file "moved lines" estimator** — `min(shed, gained)` within
-  a commit — reads **exactly 0.000 on all 20** at the median, because most multi-file commits are
-  net-additive in every file they touch. Its aggregate form varies (0.015–0.256) but divides by
-  *total* churn, which is the lockfile trap recorded above.
-
-- **A `doc-style` signal cannot be validated with the corpus we have.** README tells were measured
-  across all 18 sweep repos before building anything. Every candidate fires on hand-written work:
-  `sindresorhus/execa` has emoji on **50%** of its README bullets, `encode/httpx` runs 3.64
-  superlatives per 1,000 words, `remeda/remeda` hits 4 of 7 boilerplate headings. The one tell that
-  looks clean — emoji in headings, 0% across all 18 — is clean because the corpus is eighteen
-  utility libraries by a handful of authors, not because emoji headings are rare in hand-written
-  READMEs. Three of the repos have no real README at all.
-  **The deeper problem is that the corpus is one-sided.** It can show a signal stays quiet on
-  hand-written code; it cannot show one fires on generated code, because there is no labelled
-  AI-written corpus here. For structural signals the synthetic fixtures cover that side. For prose
-  they cannot. Shipping would mean shipping a signal whose true-positive behaviour was never
-  measured, aimed at the single most-read file in a repository.
-
----
-
-## Current state
-
-Built and passing (278 tests): GitHub API ingest, index layer, 16 authorship signals, an 8-signal
-health dimension (calibrated), a 7-signal security dimension,
-tiered multi-language analysis, scoring, narrator with three personas, and a Vercel-ready web app
-that scans inline with no worker or queue.
-
-**The report shows all three sections at once, and the landing page asks nothing but the
-repository.** It used to open with a three-way picker — vibe check, security, or code health — which
-never controlled which analyzers ran (a scan always produces all three; the indexes are shared) and
-only chose which section the page opened on. So it was a question with no wrong answer, asked before
-anyone had seen the product, whose sole effect was to hide two thirds of an answer already computed.
-`ScanRecord.focus` is still written and still validated on read, because rows carry it; nothing
-reads it to decide anything.
-
-With three sections on one page the repeated furniture became the bulk of it, so **the directory
-ranking, the raw metrics and the per-check breakdown live behind one `<details>` per section**. The
-two rankings in particular came out nearly identical — health borrows the same per-file data
-authorship measured — so the same six folders printed twice in a slightly different order.
-`RepoInfo.headSha` and the facts strip at the top exist because nothing said *which revision* was
-analysed: the same project read 11,436 lines locally and 7,519 through the API on one afternoon,
-because one had unpushed commits, and the page gave the reader no way to account for it.
-
-**The report ranks across sections and says where a score lands.** `NarratedReport.priorities` is
-the shortlist above the sections — every actionable finding from all three dimensions, ordered by
-severity then confidence, **one entry per rule** and capped at five. The dedupe is what makes it
-useful: clone detection emits one finding per family, and without it four of five slots read
-"near-identical copies of the same function" and four different problems fell off the list. It
-ranks and filters findings the analyzers already emitted; it never originates one.
-
-`CORPUS_BASELINE` (`packages/shared/src/corpus.ts`) carries the sweep's score distribution so the
-report can answer "is 21 a lot?". **Generated by `pnpm sweep --emit-baseline`, never hand-edited** —
-a hand-maintained copy drifts from the corpus it claims to describe and nothing fails when it does.
-Two rules bind the prose in `packages/rules/src/corpus.ts`: it always says *hand-written*
-repositories, because that is the only population the corpus samples, and it never turns a standing
-into a verdict. Security scores 0 across all twenty, so that dimension has **no spread at all** and
-gets a different sentence — run through the ordinary branches, any finding whatsoever printed
-"higher than any of the 20 we compared against", which is "you have at least one finding" dressed
-up as a percentile.
-
-**The report is three dimensions**: `authorship` (the vibe check), `security`, `health`. `health`
-absorbed what were separate `quality` and `architecture` dimensions — they asked the same question
-and split into two thin sections instead of one substantial one.
-
-All three dimensions carry a score, and **all three run the same direction — higher means more of
-what was measured**, so the health bars still sum to the health score. Inverting health so 85 reads as "healthy" would make the bars sum to `100 − score`
-and cost the breakdown its whole argument. The band words carry the direction instead
-(`solid` / `minor issues` / `rough` / `poor`).
-
-The six structural signals (duplication, dead code, obvious comments, tautological tests, unused
-deps, overlapping utils) feed authorship as *evidence* while the same measurements, re-weighted,
-feed health as *defects*. **`analyzeHealth` borrows the `Signal` objects from the authorship pass
-and replaces only their weights** — recomputing would double the cost of clone hashing and, worse,
-would let the same measurement print two different numbers in two sections.
-
-**Security signals are presence-shaped, and that is the one deliberate departure** from how the
-other two dimensions work. Every authorship and health signal is a ratio, because those questions
-are proportional. Security is not: one committed AWS key in a 500-file repo is a ratio of 0.002,
-which scores ~0 and renders as *solid*. So `hardcoded-secrets` and `committed-env` saturate on
-their first hit and the count lives in the finding. `unauthenticated-routes` stays a real
-proportion — "half the mutating routes are open" differs from "one is" — and `dangerous-calls` and
-`vulnerable-dependencies` ramp, because every large dependency tree carries some advisory.
-
-The consequence is a jumpier score than the other sections have, so **the section headline comes
-from the worst finding, not the score**: 8/100 with a live credential is still critical.
-
-Each dimension owns its band words, and security's label a *quantity* rather than a verdict
-(`nothing found` / `some` / `several` / `widespread`). Borrowing health's would print "solid" beside
-a leaked key; the authorship words, which security used by default, printed **"21 out of 100 —
-unlikely"** on the scale — an answer to a question nobody asked. The judgement lives in the
-headline, which is why the scale is free to describe only how much was measured.
-
-`vulnerable-dependencies` is the only analysis in the engine that reaches the network, so it is
-**off by default** and opted into by the CLI (`pnpm scan`, disable with `--offline`) and the web
-app. Registered either way: switched off it reports unavailable rather than vanishing, so its
-weight is not silently redistributed.
-
-**Licensing lives inside Security**, as `missing-license` and `license-mismatch`, rather than as a
-fourth dimension — it is the same kind of question (what does this repository expose that its owner
-may not know about?) and a fourth tab would have needed its own band vocabulary to say very little.
-Both are offline: a text fingerprint over the licence file, compared against the `license` field of
-the shallowest `package.json` or `Cargo.toml`. **The other half of the question is not answered.**
-Dependency licences would cost one registry request per package — hundreds inside a single scan,
-with no batch API to avoid it — so the scan emits a warning saying so rather than leaving the
-reader to assume they were checked.
-
-**Two shareable surfaces.** `GET /api/badge/<owner>/<repo>.svg` renders the authorship score as a
-README badge — hand-written SVG, no shields.io call and no dependency, since a badge service would
-put someone else's uptime in front of every README carrying one. It **never triggers a scan**: an
-`<img>` is fetched by every crawler and preview renderer that touches the page, so a repository
-nobody has scanned gets a badge saying exactly that. And `ScanResult.moduleGraph` drives a module
-map in the report, aggregated to directories from edges `ImportGraph` already resolved, capped at
-12 nodes with the remainder counted out loud. Both are **one neutral colour, never a status ramp** —
-colouring a high authorship score red would assert that AI-generated code is bad, and the badge is
-the most quotable surface here.
-
-Not built: BYOK.
-`ScanResult.analysedDimensions` names the dimensions an analyzer actually ran for, so the report
-can render an unbuilt section as "not analysed yet" instead of as a pass. **Add a dimension to
-that array in the same commit that registers its analyzer**; a section that ran and found nothing
-is otherwise indistinguishable from one that never looked.
-
-### The request boundary
-
-**The engine's architecture is strong and the ~90 lines between HTTP and `scanRepository()` were
-thin.** Everything below was added there, and none of it touches an analyzer — which is why the
-sweep is the control: it came back byte-identical (median 5, max 24, security clean across 20).
-
-**A repeat scan is answered without re-running one.** `POST /api/scans` used to be anonymous,
-uncached and unlimited, spending a tarball download, three GitHub requests, an OSV lookup and up to
-a minute of CPU every time — with `latestScanFor(slug)` already sitting in the db layer, used only
-by the badge. There are now two gates before a scan starts:
-
-- Inside **five minutes**, a stored scan is served with **no external call at all**. This is not
-  only latency: the rate limiter counts rows, and the cached branch returns before writing one, so
-  without this window cached hits would never increment the counter however many arrived.
-- Beyond it, **`pushed_at` decides**, and it is keyed on that rather than the head SHA *for cost*.
-  `fetchRepoMeta` already runs first for the privacy and size gates, so comparing it is free, while
-  a SHA needs its own request on every scan and would break the three-request budget. `pushed_at`
-  also fails in the safe direction — it moves on a push to any branch, so it can force an
-  unnecessary re-scan but can never serve a superseded revision. Measured: 5.37s → 0.04s.
-  **`scanGitHubRepository` therefore accepts a pre-fetched `RepoMeta`**, which is what keeps a
-  cache *miss* at three requests rather than four. `assertScannable` still runs on it — a caller
-  does not get to skip the privacy gate by supplying its own metadata.
-
-**Two rate limits, protecting different things.** The burst one is per caller and counts *every*
-request whatever it cost, because it exists to stop one visitor hammering the endpoint and a cheap
-request is still a request. The hourly one is global and counts **GitHub requests spent**, not
-calls answered — it guards a quota belonging to the deployment's token rather than to any caller,
-so a per-caller limit could not protect it, and counting calls instead of spend would refuse real
-scans on the strength of cache hits that cost nothing. Neither uses an in-process map: serverless
-invocations share no memory, so a module-level counter limits each cold instance separately and
-therefore limits nothing.
-
-**They count `request_log`, not `scans`, and that distinction was a measured bug rather than a
-design preference.** The first version counted stored scans — which is to say it counted
-*results* — and both cached branches return before a result exists. Measured on a running server:
-**12 consecutive cached hits against a ceiling of 5, every one allowed**, and each out-of-window
-hit spending exactly one GitHub request (48 → 43 over five hits) charged to nobody. A limiter that
-counts results cannot see the requests that produced no result. `request_log` records one row per
-request that got past validation, with the GitHub requests it booked.
-
-**The cost is booked before the work, not after.** Booking on the way out would let several
-concurrent callers all pass the check and then all start a scan, which is the case the ceiling most
-exists to prevent. `estimateSpend` is exact at both ends — 0 inside the recheck window, 3 for a
-real scan — and deliberately pessimistic in between: a stored scan past the window whose repository
-has not moved really costs 1, but is booked at 3 because which it will be is unknowable until that
-request returns. **Over-booking is the safe direction**; refunding the difference afterwards would
-reintroduce exactly the gap this replaced.
-
-Curated examples never come through this path — `seed-examples.ts` calls `createScan` directly — so
-seeding the landing page cannot spend the public budget. The caller is a **salted hash of the
-address, never the address**, taken from the *front* of `x-forwarded-for` since everything after it
-is a proxy. Unsalted it is not anonymous at all, the IPv4 space being four billion entries that
-reverse by brute force, so with no `RATE_LIMIT_SALT` set every caller collapses into one bucket —
-which fails toward limiting *more*.
-
-**Every read of a stored `ScanResult` goes through `readScanResult`.** See *Bugs worth remembering*
-for why. Anything added to `ScanResult` from now on declares its default there, in one place,
-rather than relying on someone remembering to mark the field optional.
-
-### Deployment shape
-
-Everything runs on Vercel. There is **no `git` binary, no worker, no queue, and no persistent
-filesystem** — the tarball is fetched over HTTP into `/tmp` and scanned inline within one request.
-`DATABASE_URL` (Neon), `GITHUB_TOKEN` and `RATE_LIMIT_SALT` are the configuration; all three are
-optional locally and required in production. See `.env.example`.
-
-`/tmp` is used rather than an in-memory filesystem because `ImportGraph` resolves through
-`oxc-resolver`, which performs real filesystem lookups.
-
-**A scan's real ceiling is memory, not time.** `LIMITS.maxTotalBytes` (40 MB of indexed source) is
-the number that decides whether a repository fits in the function, measured rather than guessed —
-see *Bugs worth remembering*. Past it the walk truncates deterministically and every dimension
-drops to `low` confidence, which is a worse report but an honest one; the alternative it replaced
-was an out-of-memory kill with no message.

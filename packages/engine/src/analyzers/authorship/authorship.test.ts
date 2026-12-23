@@ -433,7 +433,7 @@ describe("individual signals", () => {
  * number of days that happened to carry a commit, and `Math.max(1, activeDays)`
  * turned a single day into a divisor.
  *
- * Seen on `suhail-commits/repo-audit` — this repository, hand-written across one
+ * Seen on `suhail-commits/repo-audit` — this repository, written across one
  * dense day, read 1.00 and carried the score to 26.
  */
 describe("build-velocity", () => {
